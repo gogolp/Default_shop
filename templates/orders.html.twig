@@ -1,0 +1,54 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Історія замовлень{% endblock %}
+
+{% block body %}
+    <h2>Історія моїх покупок</h2>
+    <hr>
+    
+    <div id="loading" class="text-center mt-5">
+        <div class="spinner-border text-info" role="status"></div>
+    </div>
+
+    <div id="ordersContainer"></div>
+{% endblock %}
+
+{% block javascripts %}
+<script>
+    document.addEventListener('DOMContentLoaded', async () => {
+        const req = await fetch('/api/orders');
+        const res = await req.json();
+        const container = document.getElementById('ordersContainer');
+        
+        document.getElementById('loading').style.display = 'none';
+
+        if (res.data.length === 0) {
+            container.innerHTML = '<div class="alert alert-warning text-center">Ви ще не зробили жодного замовлення.</div>';
+            return;
+        }
+
+        res.data.forEach(order => {
+            let itemsHtml = order.items.map(i => `
+                <li class="list-group-item d-flex justify-content-between align-items-center">
+                    ${i.product_name} <span class="badge bg-secondary rounded-pill">${i.quantity} шт х ${i.price} грн</span>
+                </li>
+            `).join('');
+
+            container.innerHTML += `
+                <div class="card mb-3 shadow-sm">
+                    <div class="card-header bg-dark text-white d-flex justify-content-between">
+                        <strong>Замовлення #${order.order_id}</strong>
+                        <span>${order.created_at}</span>
+                    </div>
+                    <ul class="list-group list-group-flush">
+                        ${itemsHtml}
+                    </ul>
+                    <div class="card-footer text-end text-success fs-5">
+                        Всього обійшлося: <b>${order.total_amount.toFixed(2)} грн</b>
+                    </div>
+                </div>
+            `;
+        });
+    });
+</script>
+{% endblock %}

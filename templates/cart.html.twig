@@ -1,0 +1,130 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Мій Кошик{% endblock %}
+
+{% block body %}
+    <h2>Мій Кошик</h2>
+    <hr>
+    
+    <div id="loading" class="text-center mt-5">
+        <div class="spinner-border text-primary" role="status"></div>
+    </div>
+
+    <div id="cartContent" style="display: none;">
+        <table class="table table-bordered bg-white shadow-sm">
+            <thead class="table-light">
+                <tr>
+                    <th>Назва товару</th>
+                    <th>Ціна</th>
+                    <th>Кількість</th>
+                    <th>Сума</th>
+                    <th>Дія</th>
+                </tr>
+            </thead>
+            <tbody id="cartTableBody">
+            </tbody>
+            <tfoot>
+                <tr>
+                    <th colspan="3" class="text-end">Загальна сума:</th>
+                    <th id="cartTotal" class="text-success fs-5">0 грн</th>
+                    <th>
+                        <button class="btn btn-sm btn-outline-danger w-100" onclick="clearCart()">Очистити</button>
+                    </th>
+                </tr>
+            </tfoot>
+        </table>
+
+        <div class="d-flex justify-content-end mt-3">
+            <button class="btn btn-success btn-lg" onclick="checkout()">Оформити Замовлення</button>
+        </div>
+    </div>
+    
+    <div id="emptyCart" class="text-center mt-5 text-muted" style="display: none;">
+        <h4>Ваш кошик абсолютно порожній.</h4>
+        <a href="{{ path('app_home') }}" class="btn btn-primary mt-3">До покупок</a>
+    </div>
+{% endblock %}
+
+{% block javascripts %}
+<script>
+    document.addEventListener('DOMContentLoaded', loadCart);
+
+    async function loadCart() {
+        const req = await fetch('/api/cart');
+        const res = await req.json();
+        
+        document.getElementById('loading').style.display = 'none';
+        
+        if (res.data.items.length === 0) {
+            document.getElementById('emptyCart').style.display = 'block';
+            document.getElementById('cartContent').style.display = 'none';
+            return;
+        }
+
+        document.getElementById('cartContent').style.display = 'block';
+        
+        const tbody = document.getElementById('cartTableBody');
+        tbody.innerHTML = '';
+        
+        res.data.items.forEach(item => {
+            tbody.innerHTML += `
+                <tr>
+                    <td>${item.name}</td>
+                    <td>${item.price.toFixed(2)} грн</td>
+                    <td>
+                        <input type="number" min="1" class="form-control" style="width: 80px; display: inline-block" 
+                            value="${item.quantity}" 
+                            onchange="updateCart(${item.product_id}, this.value)"> шт
+                    </td>
+                    <td><b>${item.subtotal.toFixed(2)} грн</b></td>
+                    <td>
+                        <button class="btn btn-sm btn-danger" onclick="removeFromCart(${item.product_id})">Видалити</button>
+                    </td>
+                </tr>
+            `;
+        });
+        
+        document.getElementById('cartTotal').innerText = res.data.total.toFixed(2) + ' грн';
+    }
+
+    async function updateCart(productId, newQuantity) {
+        if (newQuantity <= 0) {
+            newQuantity = 1;
+        }
+        await fetch('/api/cart/update', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ product_id: productId, quantity: newQuantity })
+        });
+        loadCart();
+    }
+
+    async function removeFromCart(id) {
+        await fetch(`/api/cart/remove/${id}`, { method: 'DELETE' });
+        loadCart();
+    }
+
+    async function clearCart() {
+        if(!confirm('Точно очистити все?')) return;
+        await fetch('/api/cart/clear', { method: 'DELETE' });
+        loadCart();
+    }
+
+    async function checkout() {
+        const btn = event.target;
+        btn.disabled = true;
+        btn.innerText = 'Оформлюємо...';
+        
+        const req = await fetch('/api/orders', { method: 'POST' });
+        const res = await req.json();
+        
+        if (req.ok) {
+            alert(`Успіх! Замовлення #${res.order_id} оформлене.`);
+            window.location.href = "{{ path('app_orders_page') }}";
+        } else {
+            alert('Помилка: ' + res.message);
+            btn.disabled = false;
+        }
+    }
+</script>
+{% endblock %}
